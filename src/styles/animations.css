@@ -1,0 +1,122 @@
+@keyframes dance {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  15% {
+    transform: translateY(-20px) rotate(-5deg);
+  }
+  30% {
+    transform: translateY(0) rotate(5deg);
+  }
+  45% {
+    transform: translateY(-15px) rotate(-3deg);
+  }
+  60% {
+    transform: translateY(0) rotate(3deg);
+  }
+  75% {
+    transform: translateY(-10px) rotate(-2deg);
+  }
+  90% {
+    transform: translateY(0) rotate(2deg);
+  }
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-30px) scale(1.05);
+  }
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tailWag {
+  0%, 100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(30deg);
+  }
+}
+
+@keyframes pawWave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-20deg);
+  }
+  75% {
+    transform: rotate(20deg);
+  }
+}
+
+@keyframes eyeBlink {
+  0%, 45%, 55%, 100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes disco {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.dancing {
+  animation: dance var(--speed, 1s) ease-in-out infinite;
+  will-change: transform;
+}
+
+.bouncing {
+  animation: bounce var(--speed, 0.6s) ease-in-out infinite;
+  will-change: transform;
+}
+
+.spinning {
+  animation: spin var(--speed, 2s) linear infinite;
+  will-change: transform;
+}
+
+.tail-wagging {
+  animation: tailWag 0.4s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
+}
+
+.paw-waving {
+  animation: pawWave 0.5s ease-in-out infinite;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.eye-blinking {
+  animation: eyeBlink 3s ease-in-out infinite;
+  will-change: transform;
+}
+
+.paused {
+  animation-play-state: paused !important;
+}
