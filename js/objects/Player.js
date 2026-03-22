@@ -14,43 +14,99 @@ class Player extends Phaser.Physics.Arcade.Sprite {
         this.canDoubleJump = false;
 
         // Scale high-res character to game size
-        // The original character.png might be tall, let's target about 120-150px height
-        this.setDisplaySize(100, 150);
+        this.targetWidth = 100;
+        this.targetHeight = 150;
+        this.setDisplaySize(this.targetWidth, this.targetHeight);
         this.body.setSize(60, 130);
         this.body.setOffset(20, 20);
         
-        // Bobbing animation to simulate running
-        this.bobbingTween = scene.tweens.add({
+        // Shadow
+        this.shadow = scene.add.graphics();
+        this.shadow.setAlpha(0.3);
+        
+        // Particles (Use a bright color and larger scale)
+        this.particles = scene.add.particles(0, 0, 'item', {
+            scale: { start: 0.3, end: 0 },
+            alpha: { start: 0.8, end: 0 },
+            speed: { min: 80, max: 150 },
+            angle: { min: 160, max: 200 },
+            lifespan: 500,
+            frequency: -1,
+            tint: 0xFFD54F // Bright yellow/dust color
+        });
+
+        // Running animation tilt
+        this.runTween = scene.tweens.add({
             targets: this,
-            displayHeight: 155,
-            displayWidth: 105,
-            duration: 200,
+            displayHeight: this.targetHeight + 5,
+            duration: 150,
             yoyo: true,
             repeat: -1,
             ease: 'Sine.easeInOut'
         });
 
-        // Face emoji - we'll keep it as an overlay but hide it by default
-        // since the character already has a face.
+        // Face emoji overlay
         this.face = scene.add.text(0, -50, '', { fontSize: '32px' }).setOrigin(0.5);
         this.container = scene.add.container(x, y, [this.face]);
     }
 
     update() {
-        if (this.isHit) return;
+        if (this.isHit) {
+            this.shadow.clear();
+            return;
+        }
 
         this.container.x = this.x;
         this.container.y = this.y;
 
-        // Update animation logic based on state
-        if (this.body.onFloor()) {
+        const onFloor = this.body.onFloor();
+
+        // Update Animation State
+        if (onFloor) {
             if (this.isJumping) {
                 this.isJumping = false;
                 this.canDoubleJump = false;
-                this.setGravityY(1200); // 착지 시 원래 중력 복구
+                this.setGravityY(1200);
                 this.face.setText('😊');
+                this.runTween.resume();
+                // Landing squash
+                this.scene.tweens.add({
+                    targets: this,
+                    displayHeight: this.targetHeight * 0.8,
+                    displayWidth: this.targetWidth * 1.2,
+                    duration: 100,
+                    yoyo: true,
+                    ease: 'Quad.easeOut'
+                });
+            }
+            
+            // Emit running particles
+            if (!this.isSliding && Math.random() > 0.7) {
+                this.particles.emitParticleAt(this.x - 20, this.y + 70);
+            }
+        } else {
+            this.runTween.pause();
+            // Upward/Downward tilt
+            if (this.body.velocity.y < 0) {
+                this.angle = -10;
+            } else {
+                this.angle = 10;
             }
         }
+
+        // Draw Shadow
+        this.updateShadow(onFloor);
+    }
+
+    updateShadow(onFloor) {
+        this.shadow.clear();
+        this.shadow.fillStyle(0x000000, 1);
+        
+        const groundY = this.scene.ground.y - 20;
+        const distance = groundY - this.y;
+        const scale = Phaser.Math.Clamp(1 - (distance / 300), 0.2, 1);
+        
+        this.shadow.fillEllipse(this.x, groundY, 60 * scale, 15 * scale);
     }
 
     jump() {
@@ -58,11 +114,21 @@ class Player extends Phaser.Physics.Arcade.Sprite {
 
         if (this.body.onFloor()) {
             this.setVelocityY(-650);
-            this.setGravityY(500); // 체공 시간 늘려서 수평 이동거리 증가
+            this.setGravityY(500); 
             this.isJumping = true;
             this.canDoubleJump = true;
             this.face.setText('😮');
             this.scene.soundManager.play('jump');
+            
+            // Jump stretch
+            this.scene.tweens.add({
+                targets: this,
+                displayHeight: this.targetHeight * 1.3,
+                displayWidth: this.targetWidth * 0.8,
+                duration: 150,
+                yoyo: true,
+                ease: 'Quad.easeOut'
+            });
         } else if (this.canDoubleJump) {
             this.setVelocityY(-500);
             this.canDoubleJump = false;
@@ -74,8 +140,18 @@ class Player extends Phaser.Physics.Arcade.Sprite {
     slide() {
         if (this.body.onFloor() && !this.isJumping && !this.isSliding && !this.isHit) {
             this.isSliding = true;
-            this.bobbingTween.pause();
-            this.setScale(this.scaleX * 1.2, this.scaleY * 0.5); // Squash
+            this.runTween.pause();
+            this.angle = 0;
+            
+            this.scene.tweens.add({
+                targets: this,
+                displayHeight: this.targetHeight * 0.5,
+                displayWidth: this.targetWidth * 1.4,
+                angle: 15,
+                duration: 200,
+                ease: 'Quad.easeOut'
+            });
+            
             this.body.setSize(120, 60);
             this.body.setOffset(-10, 90);
             this.face.setText('😆');
@@ -83,13 +159,13 @@ class Player extends Phaser.Physics.Arcade.Sprite {
 
             this.scene.time.delayedCall(800, () => {
                 this.isSliding = false;
-                this.setScale(this.scaleX / 1.2, this.scaleY / 0.5); // Restore
-                this.setDisplaySize(100, 150); // Hard reset to be safe
+                this.setDisplaySize(this.targetWidth, this.targetHeight);
+                this.angle = 0;
                 this.body.setSize(60, 130);
                 this.body.setOffset(20, 20);
                 this.face.setText('');
                 this.face.y = -50;
-                this.bobbingTween.resume();
+                this.runTween.resume();
             });
         }
     }
@@ -98,11 +174,11 @@ class Player extends Phaser.Physics.Arcade.Sprite {
         if (this.isHit) return;
 
         this.isHit = true;
+        this.runTween.pause();
         this.face.setText('앗!');
-        this.setAlpha(0.5); // Visual hint for hit
+        this.setAlpha(0.5); 
         this.scene.soundManager.play('hit');
         
-        // Pause movement (handled by GameScene)
         this.scene.events.emit('player_hit');
 
         this.scene.time.delayedCall(1500, () => {
@@ -110,9 +186,9 @@ class Player extends Phaser.Physics.Arcade.Sprite {
             this.setAlpha(1);
             this.face.setText('😊');
             this.scene.events.emit('player_recovered');
+            this.runTween.resume();
         });
     }
-
 
     collect() {
         this.face.setText('✨');

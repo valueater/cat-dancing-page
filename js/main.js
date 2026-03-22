@@ -6,7 +6,9 @@ const config = {
     backgroundColor: '#ffffff',
     scale: {
         mode: Phaser.Scale.FIT,
-        autoCenter: Phaser.Scale.CENTER_BOTH
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+        width: 1024,
+        height: 600
     },
     physics: {
         default: 'arcade',

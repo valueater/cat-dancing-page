@@ -162,20 +162,21 @@ class GameScene extends Phaser.Scene {
         this.touchInput.update();
 
         if (this.gameSpeed > 0) {
-            this.distance += this.config.speed * (delta / 1000);
+            const dt = Math.min(delta, 100) / 1000;
+            this.distance += this.config.speed * dt;
             this.updateHUD();
 
             // Parallax
             this.backgrounds.forEach(bg => {
-                bg.tile.tilePositionX += this.config.speed * bg.factor * (delta / 1000);
+                bg.tile.tilePositionX += this.config.speed * bg.factor * dt;
             });
 
             // Update children manually if they aren't updated by groups
             this.obstacles.children.iterate(child => {
-                if (child) child.update(this.config.speed * (delta / 1000));
+                if (child) child.update(this.config.speed * dt);
             });
             this.items.children.iterate(child => {
-                if (child) child.update(this.config.speed * (delta / 1000));
+                if (child) child.update(this.config.speed * dt);
             });
         }
 
