@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+.playwright-mcp/
+나경이_게임_실행하기.py
+.gemini/
+.agents/
+/tmp/
+*.webp
+game_screen.png
+캐릭터.png
