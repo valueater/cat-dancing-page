@@ -1,13 +1,37 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>cat-dancing-page</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>나경이의 신나는 달리기</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Phaser 3 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser-arcade-physics.min.js"></script>
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <!-- Utils -->
+    <script src="js/utils/SoundManager.js"></script>
+    <script src="js/utils/TouchInput.js"></script>
+
+    <!-- Data -->
+    <script src="js/data/stageConfig.js"></script>
+
+    <!-- Objects -->
+    <script src="js/objects/Player.js"></script>
+    <script src="js/objects/Obstacle.js"></script>
+    <script src="js/objects/Item.js"></script>
+
+    <!-- Scenes -->
+    <script src="js/scenes/BootScene.js"></script>
+    <script src="js/scenes/TitleScene.js"></script>
+    <script src="js/scenes/StageSelectScene.js"></script>
+    <script src="js/scenes/GameScene.js"></script>
+    <script src="js/scenes/MiniGameScene.js"></script>
+    <script src="js/scenes/ResultScene.js"></script>
+
+    <!-- Entry -->
+    <script src="js/main.js"></script>
+</body>
 </html>
