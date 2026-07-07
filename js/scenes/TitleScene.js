@@ -1,74 +1,49 @@
-class TitleScene extends Phaser.Scene {
-    constructor() {
-        super('TitleScene');
-    }
+import { GAME_W, GAME_H, FONT } from '../config.js';
+import { makeButton, iconToggle } from '../core/ui.js';
+import { audio } from '../core/audio.js';
+import { voice } from '../core/voice.js';
 
-    preload() {
-        // Error handling for local file access (CORS)
-        this.load.on('loaderror', (file) => {
-            console.warn('Asset load failed (possibly CORS):', file.key);
-        });
-
-        this.load.image('player_character', 'assets/character.png');
-        this.load.image('bg_autumn', 'assets/bg_autumn.png');
-        this.load.image('bg_summer', 'assets/bg_summer.png');
-        this.load.image('bg_title', 'assets/bg_title.png');
-    }
+export default class TitleScene extends Phaser.Scene {
+    constructor() { super('Title'); }
 
     create() {
-        const { width, height } = this.scale;
-        
-        // Use high-quality background if loaded, else fallback to color
-        if (this.textures.exists('bg_title')) {
-            this.add.image(width/2, height/2, 'bg_title').setDisplaySize(width, height);
-        } else {
-            this.add.rectangle(width/2, height/2, width, height, 0xCCEEFF);
-            this.add.text(width/2, height/2 + 180, '(웹 서버로 실행하면 고성능 그래픽이 활성화됩니다)', { fontSize: '16px', color: '#ff0000' }).setOrigin(0.5);
-        }
-        
-        // Semi-transparent overlay for text readability
-        this.add.rectangle(width/2, height/2, width, height, 0x000000, 0.2);
+        // 배경 (cover 스케일)
+        const bg = this.add.image(GAME_W / 2, GAME_H / 2, 'title_bg');
+        bg.setScale(Math.max(GAME_W / bg.width, GAME_H / bg.height));
+        this.add.rectangle(GAME_W / 2, GAME_H / 2, GAME_W, GAME_H, 0xffffff, 0.12);
 
-        // Title
-        this.add.text(width/2, height/2 - 80, '나경이의 신나는 달리기', {
-            fontSize: '64px',
-            color: '#ffffff',
-            fontStyle: 'bold',
-            stroke: '#000000',
-            strokeThickness: 8
+        // 타이틀
+        const title = this.add.container(GAME_W / 2, 300);
+        const t1 = this.add.text(0, -60, '나경이의', {
+            fontFamily: FONT, fontSize: '72px', color: '#ffffff',
+            stroke: '#E4572E', strokeThickness: 14
         }).setOrigin(0.5);
-
-        // Start Button
-        const startBtn = this.add.container(width/2, height/2 + 100);
-        const btnBox = this.add.rectangle(0, 0, 240, 80, 0xFF7043, 1).setInteractive({ useHandCursor: true });
-        btnBox.setStrokeStyle(4, 0xffffff);
-        
-        const btnText = this.add.text(0, 0, '시작하기', {
-            fontSize: '32px',
-            color: '#ffffff',
-            fontStyle: 'bold'
+        const t2 = this.add.text(0, 40, '신나는 달리기', {
+            fontFamily: FONT, fontSize: '104px', color: '#FFF3D6',
+            stroke: '#3E7C2A', strokeThickness: 16
         }).setOrigin(0.5);
-        
-        startBtn.add([btnBox, btnText]);
+        title.add([t1, t2]);
+        this.tweens.add({ targets: title, y: 316, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-        btnBox.on('pointerdown', () => {
-            if (window.soundManager) window.soundManager.resume();
-            this.cameras.main.fadeOut(500, 255, 255, 255);
-            this.cameras.main.once('camerafadeoutcomplete', () => {
-                this.scene.start('StageSelectScene');
-            });
+        // 나경이 캐릭터 — 폴라로이드 카드 스타일, 좌우로 살랑살랑
+        const frame = this.add.graphics();
+        frame.fillStyle(0xffffff, 1);
+        frame.fillRoundedRect(-170, -255, 340, 490, 22);
+        const img = this.add.image(0, -20, 'nakyung').setDisplaySize(300, 450);
+        const char = this.add.container(GAME_W / 2, GAME_H - 560, [frame, img]);
+        char.angle = -2;
+        this.tweens.add({ targets: char, angle: 2, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+        // 시작 버튼
+        const btn = makeButton(this, GAME_W / 2, GAME_H - 170, 360, 130, 0xFF7043, '시작!', 64, () => {
+            audio.ensure();               // 최초 사용자 제스처에서 오디오 잠금 해제
+            voice.say('안녕! 나는 나경이야. 같이 달려 볼까?');
+            this.cameras.main.fadeOut(350, 255, 255, 255);
+            this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Map'));
         });
+        this.tweens.add({ targets: btn, scale: { from: 1, to: 1.07 }, duration: 550, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-        // Instructions
-        this.add.text(width/2, height - 50, '위로 밀어서 점프! 아래로 밀어서 슬라이드!', {
-            fontSize: '24px',
-            color: '#666666'
-        }).setOrigin(0.5);
-
-
-        // Global Sound Init
-        if (!window.soundManager) {
-            window.soundManager = new SoundManager(this);
-        }
+        // 음소거 토글
+        iconToggle(this, GAME_W - 80, 84, () => audio.enabled ? '🔊' : '🔇', () => audio.toggle());
     }
 }

@@ -1,16 +1,57 @@
-# React + Vite
+# 나경이의 신나는 달리기 🏃‍♀️
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+미취학 아동(4~7세) 대상 학습 러닝 게임. 세로 스크롤 3레인 러너로,
+**가고 싶은 레인을 탭 한 번** 하는 것이 조작의 전부입니다.
 
-Currently, two official plugins are available:
+기획서: 「나경이의 신나는 달리기」 게임 기획서 v1.0 기반 (학습 요소 비중 강화판)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## 스테이지 & 학습 요소
 
-## React Compiler
+| 스테이지 | 배경 | 달리기 중 학습 미션 | 미니게임 |
+|---|---|---|---|
+| 1 | 🛝 놀이터 | 색깔 구분 — "빨간색 사탕을 모아 보자!" | 같은 색깔 사탕 찾기 |
+| 2 | 🌳 공원 | 수 세기 + 숫자 인지 — "3개 모으기 / 숫자 7 찾기" | 몇 개일까? |
+| 3 | 🛒 마트 | 한글 낱말 — 글자를 순서대로 모아 낱말 완성 | 빈칸 글자 찾기 |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- 오답 시 한국어 음성으로 **교정 피드백** ("음, 그건 파란색이야")
+- 게임 오버 없음 — 장애물 충돌은 잠깐 느려지는 것으로만
+- 진행(별·잠금해제)은 localStorage에 저장
 
-## Expanding the ESLint configuration
+## 실행
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+정적 파일이지만 ES 모듈을 쓰므로 로컬에서는 웹서버가 필요합니다.
+
+```bash
+cd nakyung-run
+python3 -m http.server 8000
+# http://localhost:8000 접속
+```
+
+배포는 GitHub Pages 등 정적 호스팅에 그대로 올리면 됩니다. 빌드 과정 없음.
+
+## 기술 구조
+
+- Phaser 3.90 (CDN) + 바닐라 ES 모듈. 프레임워크·빌드 도구 없음
+- **물리엔진 미사용** — 충돌은 `config.js`의 상수(레인 x, HIT_BAND)로 판정.
+  스프라이트 스케일과 판정이 절대 얽히지 않음
+- 효과음: Web Audio 신스 (외부 파일 없음) / 음성: SpeechSynthesis ko-KR
+- 폰트: Google Fonts Jua
+
+```
+js/
+├── main.js          엔트리
+├── config.js        전역 상수 + 색깔/낱말/스테이지 데이터 (확장은 여기서)
+├── core/
+│   ├── audio.js     효과음·BGM 신스
+│   ├── voice.js     한국어 TTS
+│   ├── save.js      진행 저장
+│   ├── ui.js        버튼·배너·컨페티
+│   └── missions.js  학습 미션 3종 (색깔/숫자/한글)
+└── scenes/          Boot → Title → Map → Run → Mini → Result
+```
+
+## 확장 방법
+
+- **스테이지 추가**: `config.js`의 `STAGES`에 항목 추가 (미션 종류 재사용 가능)
+- **낱말/색깔 추가**: `config.js`의 `WORDS`, `COLORS` 배열에 추가
+- **새 학습 미션**: `core/missions.js`에 클래스 추가 (gateItems/handle/hud 3개 메서드)

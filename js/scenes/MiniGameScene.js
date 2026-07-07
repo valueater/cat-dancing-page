@@ -1,164 +1,203 @@
-class MiniGameScene extends Phaser.Scene {
-    constructor() {
-        super('MiniGameScene');
-    }
+// 스테이지 사이 학습 미니게임 — 내용은 매번 랜덤, 틀려도 계속 재도전 가능
+import { GAME_W, GAME_H, FONT, STAGES, COLORS, WORDS } from '../config.js';
+import { banner, confetti } from '../core/ui.js';
+import { audio } from '../core/audio.js';
+import { voice } from '../core/voice.js';
+
+const shuffle = arr => Phaser.Utils.Array.Shuffle(arr.slice());
+
+export default class MiniGameScene extends Phaser.Scene {
+    constructor() { super('Mini'); }
 
     init(data) {
         this.stageId = data.stage;
         this.score = data.score;
-        this.config = STAGE_CONFIG[this.stageId].miniGame;
-        this.selectedCount = 0;
-        this.selectedIndices = [];
-        this.soundManager = window.soundManager;
+        this.stats = data.stats;
+        this.cfg = STAGES[this.stageId];
+        this.solved = false;
     }
 
     create() {
-        const { width, height } = this.scale;
-        this.add.rectangle(width/2, height/2, width, height, 0xEDE7F6); // Light purple
-
-        this.add.text(width/2, 80, this.config.task, {
-            fontSize: '36px',
-            color: '#333333',
-            fontStyle: 'bold'
+        this.add.rectangle(GAME_W / 2, GAME_H / 2, GAME_W, GAME_H, 0xF3EAFB);
+        this.add.rectangle(GAME_W / 2, 120, GAME_W, 240, 0xE5D4F5);
+        this.taskTxt = this.add.text(GAME_W / 2, 120, '', {
+            fontFamily: FONT, fontSize: '52px', color: '#5D4037',
+            align: 'center', wordWrap: { width: 640 }
         }).setOrigin(0.5);
 
-        if (this.config.type === 'match_color') {
-            this.createColorMatchGame();
-        } else if (this.config.type === 'count_items') {
-            this.createCountItemsGame();
-        }
+        const type = this.cfg.miniGame;
+        if (type === 'color') this.gameColor();
+        else if (type === 'count') this.gameCount();
+        else this.gameHangul();
+
+        this.cameras.main.fadeIn(300, 255, 255, 255);
     }
 
+    setTask(text, spoken) {
+        this.taskTxt.setText(text);
+        voice.say(spoken || text);
+    }
 
-    createColorMatchGame() {
-        const { width, height } = this.scale;
-        
-        // Puzzle logic: 3 items, 2 same colors, 1 different
-        const colors = [0xFF9800, 0xFF9800, 0x4CAF50]; // 2 Orange, 1 Green
-        Phaser.Utils.Array.Shuffle(colors);
-
-        this.items = [];
-        const gap = 200;
-        const startX = width/2 - gap;
-
-        colors.forEach((color, index) => {
-            const container = this.add.container(startX + (index * gap), height/2 + 50);
-            
-            const circle = this.add.circle(0, 0, 80, color).setInteractive({ useHandCursor: true });
-            circle.setStrokeStyle(4, 0xffffff);
-            
-            const emoji = this.add.text(0, 0, '🍬', { fontSize: '60px' }).setOrigin(0.5);
-            container.add([circle, emoji]);
-            
-            this.items.push({ container, circle, color, index });
-
-            circle.on('pointerdown', () => this.selectItem(index));
+    succeed(spoken) {
+        if (this.solved) return;
+        this.solved = true;
+        audio.play('fanfare');
+        confetti(this);
+        banner(this, '딩동댕! 🎉', '#43A047', 1200);
+        voice.say(spoken || '딩동댕! 참 잘했어!');
+        this.time.delayedCall(2000, () => {
+            this.scene.start('Result', { stage: this.stageId, score: this.score + 100, stats: this.stats });
         });
     }
 
-    selectItem(index) {
-        const item = this.items[index];
-        if (this.selectedIndices.includes(index)) return;
-
-        this.selectedIndices.push(index);
-        item.circle.setStrokeStyle(8, 0xFFEB3B); // Highlight yellow
-        item.container.setScale(1.1);
-
-        if (this.selectedIndices.length === 2) {
-            this.checkResult();
-        }
+    failFeedback(spoken) {
+        audio.play('wrong');
+        this.cameras.main.shake(200, 0.005);
+        if (spoken) voice.say(spoken);
     }
 
-    checkResult() {
-        const idx1 = this.selectedIndices[0];
-        const idx2 = this.selectedIndices[1];
-        
-        if (this.items[idx1].color === this.items[idx2].color) {
-            // Correct!
-            this.soundManager.play('correct');
-            this.add.text(this.scale.width/2, this.scale.height - 100, '우와! 정말 잘했어!', {
-                fontSize: '48px',
-                color: '#4CAF50',
-                fontStyle: 'bold'
-            }).setOrigin(0.5);
+    // ----- 1. 같은 색깔 찾기 (4개 중 같은 색 2개) -----
+    gameColor() {
+        this.setTask('같은 색깔 사탕 두 개를 골라 봐!');
+        const idxs = shuffle(COLORS.map((_, i) => i));
+        const target = idxs[0];
+        const cards = shuffle([target, target, idxs[1], idxs[2]]);
+        this.selected = [];
 
-            this.time.delayedCall(1500, () => {
-                this.scene.start('ResultScene', { score: this.score + 100 });
+        const pos = [[230, 560], [490, 560], [230, 850], [490, 850]];
+        cards.forEach((colorIdx, i) => {
+            const c = this.add.container(pos[i][0], pos[i][1]);
+            const ring = this.add.circle(0, 0, 105, 0xffffff, 1).setStrokeStyle(7, 0xE0D5EE);
+            const candy = this.add.image(0, 0, `candy_${colorIdx}`).setDisplaySize(160, 123);
+            c.add([ring, candy]);
+            c.setSize(210, 210).setInteractive({ useHandCursor: true });
+            c.colorIdx = colorIdx;
+            c.ring = ring;
+
+            c.on('pointerdown', () => {
+                if (this.solved || this.selected.includes(c)) return;
+                audio.play('tap');
+                ring.setStrokeStyle(9, 0xFFB300);
+                this.tweens.add({ targets: c, scale: 1.1, duration: 120 });
+                this.selected.push(c);
+                if (this.selected.length === 2) this.checkColorPair();
             });
+        });
+    }
+
+    checkColorPair() {
+        const [a, b] = this.selected;
+        if (a.colorIdx === b.colorIdx) {
+            this.succeed(`맞았어! 둘 다 ${COLORS[a.colorIdx].name}이야!`);
         } else {
-            // Wrong!
-            this.soundManager.play('wrong');
-            this.cameras.main.shake(300, 0.01);
-            
-            this.time.delayedCall(500, () => {
-                // Reset
-                this.selectedIndices = [];
-                this.items.forEach(item => {
-                    item.circle.setStrokeStyle(4, 0xffffff);
-                    item.container.setScale(1);
+            this.failFeedback(`음~ ${COLORS[a.colorIdx].name}이랑 ${COLORS[b.colorIdx].name}은 서로 달라. 다시 골라 보자!`);
+            this.time.delayedCall(700, () => {
+                this.selected.forEach(c => {
+                    c.ring.setStrokeStyle(7, 0xE0D5EE);
+                    this.tweens.add({ targets: c, scale: 1, duration: 120 });
                 });
+                this.selected = [];
             });
         }
     }
 
-    createCountItemsGame() {
+    // ----- 2. 몇 개일까? -----
+    gameCount() {
+        const k = 2 + Math.floor(Math.random() * 5); // 2~6
+        this.setTask('아이스크림이 몇 개 있을까?\n잘 세어 봐!', '아이스크림이 몇 개 있을까? 잘 세어 봐!');
 
-        const { width, height } = this.scale;
-        
-        // Random count between 2 and 5
-        this.targetCount = Phaser.Math.Between(2, 5);
-        this.items = [];
-        
-        // Display target count of items
-        for (let i = 0; i < this.targetCount; i++) {
-            const x = width/2 - 150 + (i % 3) * 100;
-            const y = height/2 - 50 + Math.floor(i / 3) * 100;
-            this.add.text(x, y, '🍦', { fontSize: '60px' }).setOrigin(0.5);
+        for (let i = 0; i < k; i++) {
+            const x = GAME_W / 2 + ((i % 3) - 1) * 170;
+            const y = 520 + Math.floor(i / 3) * 190;
+            const t = this.add.text(x, y, '🍦', { fontSize: '110px' }).setOrigin(0.5).setScale(0);
+            this.tweens.add({ targets: t, scale: 1, duration: 250, delay: i * 120, ease: 'Back.Out' });
         }
 
-        // Three options (one correct)
-        const options = [this.targetCount, this.targetCount + 1, this.targetCount - 1];
-        if (this.targetCount === 2) options[2] = 4; // Avoid 1 if it's too easy? or just different
-        Phaser.Utils.Array.Shuffle(options);
-
-        const startX = width/2 - 200;
-        options.forEach((opt, index) => {
-            const btn = this.add.container(startX + index * 200, height - 150);
-            const circle = this.add.circle(0, 0, 50, 0xFFAB91).setInteractive({ useHandCursor: true });
-            circle.setStrokeStyle(4, 0xffffff);
-            const txt = this.add.text(0, 0, opt.toString(), { fontSize: '40px', color: '#fff', fontStyle: 'bold' }).setOrigin(0.5);
-            btn.add([circle, txt]);
-
-            circle.on('pointerdown', () => {
-                if (opt === this.targetCount) {
-                    this.onSuccess();
-                } else {
-                    this.onFailure(circle);
+        const opts = new Set([k]);
+        while (opts.size < 3) {
+            const v = k + (Math.floor(Math.random() * 5) - 2);
+            if (v >= 1 && v <= 9) opts.add(v);
+        }
+        shuffle([...opts]).forEach((v, i) => {
+            const c = this.add.container(GAME_W / 2 + (i - 1) * 210, 1030);
+            const circle = this.add.circle(0, 0, 82, 0xFF9E5E).setStrokeStyle(6, 0xffffff);
+            const txt = this.add.text(0, 0, String(v), {
+                fontFamily: FONT, fontSize: '72px', color: '#ffffff'
+            }).setOrigin(0.5);
+            c.add([circle, txt]);
+            c.setSize(170, 170).setInteractive({ useHandCursor: true });
+            c.on('pointerdown', () => {
+                if (this.solved) return;
+                audio.play('tap');
+                if (v === k) this.succeed(`${k}개! 딩동댕!`);
+                else {
+                    this.failFeedback('다시 한 번 세어 볼까?');
+                    this.tweens.add({ targets: c, x: c.x + 12, duration: 60, yoyo: true, repeat: 3 });
                 }
             });
         });
     }
 
-    onSuccess() {
-        this.soundManager.play('correct');
-        this.add.text(this.scale.width/2, this.scale.height - 50, '정답이야! 참 잘했어!', {
-            fontSize: '40px',
-            color: '#4CAF50',
-            fontStyle: 'bold'
-        }).setOrigin(0.5);
+    // ----- 3. 글자 찾기 (빈칸 채우기) -----
+    gameHangul() {
+        const entry = shuffle(WORDS)[0];
+        const syl = [...entry.word];
+        const blank = Math.floor(Math.random() * syl.length);
+        const answer = syl[blank];
+        this.setTask('빈칸에 들어갈 글자를 찾아 봐!');
 
-        this.time.delayedCall(1500, () => {
-            this.scene.start('ResultScene', { score: this.score + 100 });
+        this.add.text(GAME_W / 2, 460, entry.emoji, { fontSize: '150px' }).setOrigin(0.5);
+
+        // 낱말 상자
+        const bw = 120, gap = 18;
+        const startX = GAME_W / 2 - ((syl.length * (bw + gap) - gap) / 2) + bw / 2;
+        this.blankBox = null;
+        syl.forEach((ch, i) => {
+            const isBlank = i === blank;
+            const g = this.add.graphics();
+            g.fillStyle(isBlank ? 0xFFF3D6 : 0x8E6BBF, 1);
+            g.fillRoundedRect(-bw / 2, -bw / 2, bw, bw, 20);
+            if (isBlank) {
+                g.lineStyle(6, 0xFFB300, 1);
+                g.strokeRoundedRect(-bw / 2, -bw / 2, bw, bw, 20);
+            }
+            const txt = this.add.text(0, 0, isBlank ? '❓' : ch, {
+                fontFamily: FONT, fontSize: '72px', color: isBlank ? '#B08A2E' : '#ffffff'
+            }).setOrigin(0.5);
+            const c = this.add.container(startX + i * (bw + gap), 680, [g, txt]);
+            if (isBlank) {
+                this.blankBox = { cont: c, txt };
+                this.tweens.add({ targets: c, scale: { from: 1, to: 1.1 }, duration: 450, yoyo: true, repeat: -1 });
+            }
         });
-    }
 
-    onFailure(circle) {
-        this.soundManager.play('wrong');
-        this.cameras.main.shake(300, 0.01);
-        circle.setFillStyle(0xE57373);
-        this.time.delayedCall(500, () => {
-            circle.setFillStyle(0xFFAB91);
+        // 보기 3개
+        const distract = new Set();
+        while (distract.size < 2) {
+            const ch = shuffle([...shuffle(WORDS)[0].word])[0];
+            if (ch !== answer && !syl.includes(ch)) distract.add(ch);
+        }
+        shuffle([answer, ...distract]).forEach((ch, i) => {
+            const c = this.add.container(GAME_W / 2 + (i - 1) * 210, 1010);
+            const circle = this.add.circle(0, 0, 82, 0x66BB6A).setStrokeStyle(6, 0xffffff);
+            const txt = this.add.text(0, 0, ch, {
+                fontFamily: FONT, fontSize: '66px', color: '#ffffff'
+            }).setOrigin(0.5);
+            c.add([circle, txt]);
+            c.setSize(170, 170).setInteractive({ useHandCursor: true });
+            c.on('pointerdown', () => {
+                if (this.solved) return;
+                audio.play('tap');
+                if (ch === answer) {
+                    this.tweens.killTweensOf(this.blankBox.cont);
+                    this.blankBox.cont.setScale(1);
+                    this.blankBox.txt.setText(ch).setColor('#B08A2E');
+                    this.succeed(`${entry.word}! 완성했어!`);
+                } else {
+                    this.failFeedback(`그건 '${ch}'야. 다시 찾아 보자!`);
+                    this.tweens.add({ targets: c, x: c.x + 12, duration: 60, yoyo: true, repeat: 3 });
+                }
+            });
         });
     }
 }
-
